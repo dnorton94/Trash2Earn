@@ -18,6 +18,9 @@
 .landing-deadline { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid rgba(255,255,255,.28); padding-bottom: 28px; }
 .landing-deadline span { font: 700 30px "Space Grotesk"; }
 .landing-deadline strong { font: 700 44px "Space Grotesk"; letter-spacing: -2px; }
+.landing-money { display: flex; justify-content: space-between; align-items: center; padding: 22px 0; border-bottom: 1px solid rgba(255,255,255,.28); }
+.landing-money span { color: #c2d1c5; font-size: 14px; font-weight: 700; }
+.landing-money strong { color: var(--lime); font: 700 20px "Space Grotesk"; }
 .landing-code { padding: 26px 0; border-bottom: 1px solid rgba(255,255,255,.28); }
 .landing-code span, .landing-card-step span { display: block; color: #c2d1c5; font-size: 14px; font-weight: 700; }
 .landing-code strong { display: block; color: var(--lime); font: 700 44px "Space Grotesk"; letter-spacing: 10px; margin-top: 4px; }
