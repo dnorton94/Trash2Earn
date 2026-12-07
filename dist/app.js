@@ -299,7 +299,10 @@ function showPage(page) {
 }
 
 document.querySelectorAll('[data-page-link]').forEach(link => link.addEventListener('click', () => showPage(link.dataset.pageLink)));
-window.addEventListener('hashchange', () => showPage(location.hash.slice(1)));
+window.addEventListener('hashchange', () => {
+  const page = location.hash.slice(1);
+  if (['today', 'history', 'benefits', 'settings'].includes(page)) showPage(page);
+});
 
 let authMode = 'signin';
 
