@@ -67,6 +67,8 @@ function render() {
   $('#amountInput').value = state.amount;
   $('#postcodeInput').value = state.postcode;
   $('#timeInput').value = state.collectionTime;
+  $('#verificationCode').textContent = state.verificationCode;
+  $('#cameraCode').textContent = state.verificationCode;
   $('#reminderEnabled').checked = state.reminderEnabled;
   $('#reminderLead').value = String(state.reminderLeadHours);
   $('#accountEmail').value = currentSession?.user?.email || '';
@@ -189,6 +191,7 @@ async function openCamera() {
   if (state.commitmentActive === false || state.submittedWeek === isoWeekKey()) return;
   $('#cameraDialog').showModal();
   $('#cameraMessage').classList.add('hidden');
+  $('#codeConfirmed').checked = false;
   $('#capturePhoto').disabled = true;
   try {
     cameraStream = await navigator.mediaDevices.getUserMedia({
@@ -197,7 +200,7 @@ async function openCamera() {
     });
     $('#cameraVideo').srcObject = cameraStream;
     await $('#cameraVideo').play();
-    $('#capturePhoto').disabled = false;
+    $('#capturePhoto').disabled = !$('#codeConfirmed').checked;
   } catch (error) {
     $('#cameraError').textContent = error.name === 'NotAllowedError'
       ? 'Camera access was blocked. Allow access in your browser, then try again.'
@@ -213,53 +216,81 @@ function stopCamera() {
   if ($('#cameraDialog').open) $('#cameraDialog').close();
 }
 
-function verifyCapturedPhoto(photoUrl) {
+async function verifyCapturedPhoto(photoUrl, photoBlob) {
   $('#photoPreview').src = photoUrl; $('#verifyDialog').showModal();
-  setTimeout(() => { $('#verifyProgress').value = 42; }, 400);
-  setTimeout(() => { $('#verifyProgress').value = 78; }, 1200);
-  setTimeout(async () => {
-    const { collection } = getSchedule();
-    const { data, error } = await supabaseClient.from('collections').insert({
-      user_id: currentUserId,
-      week_key: isoWeekKey(),
-      collection_date: collection.toISOString().slice(0,10),
-      commitment_amount: state.amount,
-      outcome: 'Returned',
-      verified_at: new Date().toISOString()
-    }).select().single();
-    if (error) {
-      $('#verifyTitle').textContent = 'Could not save verification';
-      $('#verifyMessage').textContent = error.message;
-      $('#finishVerify').classList.remove('hidden');
-      return;
-    }
-    $('#verifyProgress').value = 100; $('#verifyTitle').textContent = 'Bin verified';
-    $('#verifyMessage').textContent = `Your £${state.amount}.00 commitment has been returned. You’re done for this week.`;
-    $('.scan-line').style.animation = 'none'; $('#finishVerify').classList.remove('hidden');
-    state.submittedWeek = isoWeekKey();
-    state.collections = [data, ...(state.collections || [])].slice(0,4);
-    render();
-  }, 2200);
+  $('#verifyProgress').value = 20;
+  $('#verifyTitle').textContent = 'Uploading your photo';
+  $('#verifyMessage').textContent = `Saving the food-waste bin and code ${state.verificationCode} securely.`;
+  const photoPath = `${currentUserId}/${isoWeekKey()}.jpg`;
+  const { error: uploadError } = await supabaseClient.storage.from('bin-photos').upload(photoPath, photoBlob, { contentType: 'image/jpeg', upsert: true });
+  if (uploadError) {
+    $('#verifyTitle').textContent = 'Could not upload photo';
+    $('#verifyMessage').textContent = uploadError.message;
+    $('#finishVerify').classList.remove('hidden');
+    return;
+  }
+  $('#verifyProgress').value = 70;
+  $('#verifyTitle').textContent = 'Checking your submission';
+  $('#verifyMessage').textContent = 'Confirming the photo and weekly code are attached to this collection.';
+  await new Promise(resolve => setTimeout(resolve, 900));
+  const { collection } = getSchedule();
+  const { data, error } = await supabaseClient.from('collections').insert({
+    user_id: currentUserId,
+    week_key: isoWeekKey(),
+    collection_date: collection.toISOString().slice(0,10),
+    commitment_amount: state.amount,
+    outcome: 'Returned',
+    verified_at: new Date().toISOString(),
+    photo_path: photoPath,
+    verification_code: state.verificationCode
+  }).select().single();
+  if (error) {
+    $('#verifyTitle').textContent = 'Could not save verification';
+    $('#verifyMessage').textContent = error.message;
+    $('#finishVerify').classList.remove('hidden');
+    return;
+  }
+  $('#verifyProgress').value = 100; $('#verifyTitle').textContent = 'Bin verified';
+  $('#verifyMessage').textContent = `Your £${state.amount}.00 commitment has been returned. You’re done for this week.`;
+  $('.scan-line').style.animation = 'none'; $('#finishVerify').classList.remove('hidden');
+  state.submittedWeek = isoWeekKey();
+  state.collections = [data, ...(state.collections || [])].slice(0,4);
+  render();
 }
 
 $('#photoButton').addEventListener('click', openCamera);
 $('#retryCamera').addEventListener('click', () => { stopCamera(); openCamera(); });
 $('#closeCamera').addEventListener('click', stopCamera);
 $('#cameraDialog').addEventListener('cancel', (event) => { event.preventDefault(); stopCamera(); });
+$('#codeConfirmed').addEventListener('change', () => {
+  $('#capturePhoto').disabled = !cameraStream || !$('#codeConfirmed').checked;
+});
 $('#capturePhoto').addEventListener('click', () => {
   const video = $('#cameraVideo');
   const canvas = $('#cameraCanvas');
   canvas.width = video.videoWidth;
   canvas.height = video.videoHeight;
   canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-  const photoUrl = canvas.toDataURL('image/jpeg', .9);
-  stopCamera();
-  verifyCapturedPhoto(photoUrl);
+  canvas.toBlob((photoBlob) => {
+    if (!photoBlob) return showToast('Could not capture the photo');
+    const photoUrl = URL.createObjectURL(photoBlob);
+    stopCamera();
+    verifyCapturedPhoto(photoUrl, photoBlob);
+  }, 'image/jpeg', .9);
 });
 $('#finishVerify').addEventListener('click', () => { $('#verifyDialog').close(); showToast('Photo verified and commitment returned'); });
 
 function showToast(message) { $('#toastText').textContent = message; $('#toast').classList.add('show'); setTimeout(() => $('#toast').classList.remove('show'), 3000); }
-document.querySelectorAll('.nav-links a').forEach(link => link.addEventListener('click', () => { document.querySelectorAll('.nav-links a').forEach(a => a.classList.remove('active')); link.classList.add('active'); }));
+
+function showPage(page) {
+  const selected = ['today', 'history', 'settings'].includes(page) ? page : 'today';
+  document.querySelectorAll('.page-panel').forEach(panel => panel.classList.toggle('hidden', panel.dataset.page !== selected));
+  document.querySelectorAll('.nav-links a').forEach(link => link.classList.toggle('active', link.dataset.pageLink === selected));
+  window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+document.querySelectorAll('[data-page-link]').forEach(link => link.addEventListener('click', () => showPage(link.dataset.pageLink)));
+window.addEventListener('hashchange', () => showPage(location.hash.slice(1)));
 
 let authMode = 'signin';
 
@@ -310,6 +341,19 @@ async function showSession(session) {
     return;
   }
 
+  const currentWeek = isoWeekKey();
+  let verificationCode = profile.verification_code;
+  if (profile.verification_week !== currentWeek || !/^\d{4}$/.test(verificationCode || '')) {
+    const randomValue = new Uint16Array(1);
+    crypto.getRandomValues(randomValue);
+    verificationCode = String(1000 + (randomValue[0] % 9000));
+    const { error: codeError } = await supabaseClient.from('user_profiles').update({ verification_code: verificationCode, verification_week: currentWeek, updated_at: new Date().toISOString() }).eq('user_id', currentUserId);
+    if (codeError) {
+      $('#appShell').classList.remove('hidden');
+      return showToast(`Could not create this week’s code: ${codeError.message}`);
+    }
+  }
+
   const { data: collections, error: collectionsError } = await supabaseClient.from('collections').select('*').order('created_at', { ascending: false }).limit(4);
   if (collectionsError) {
     $('#appShell').classList.remove('hidden');
@@ -323,11 +367,13 @@ async function showSession(session) {
     reminderEnabled: profile.reminder_enabled,
     reminderLeadHours: Number(profile.reminder_lead_hours),
     commitmentActive: profile.commitment_active,
+    verificationCode,
     collections: collections || [],
     submittedWeek: collections?.some(item => item.week_key === isoWeekKey()) ? isoWeekKey() : null
   };
   $('#appShell').classList.remove('hidden');
   render();
+  showPage(location.hash.slice(1));
 }
 
 document.querySelectorAll('.auth-tab').forEach(tab => tab.addEventListener('click', () => setAuthMode(tab.dataset.mode)));

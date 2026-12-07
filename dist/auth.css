@@ -60,6 +60,16 @@
 .confirm-modal { max-width: 480px; }
 .confirm-modal > p { color: var(--muted); line-height: 1.5; }
 .confirm-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 28px; }
+.page-panel { min-height: calc(100vh - 160px); }
+.code-card { width: min(100%, 520px); margin-top: 30px; padding: 22px 24px; border: 1px solid var(--line); border-left: 5px solid var(--green); background: white; }
+.code-card > span, .camera-code-panel > span { display: block; color: var(--muted); font-weight: 700; font-size: 14px; }
+.code-card strong { display: block; font: 700 42px "Space Grotesk"; letter-spacing: 9px; margin: 5px 0; }
+.code-card p { color: var(--muted); line-height: 1.45; margin: 0; }
+.camera-code-panel { background: var(--ink); color: white; text-align: center; padding: 18px; margin: 20px 0 14px; }
+.camera-code-panel > span { color: #b8c2bb; }
+.camera-code-panel strong { display: block; font: 700 38px "Space Grotesk"; letter-spacing: 9px; margin-top: 3px; }
+.code-confirm { display: flex; align-items: flex-start; gap: 12px; line-height: 1.4; margin: 18px 0; }
+.history-section.page-panel, .settings-section.page-panel { padding-top: 76px; }
 .navbar {
   position: sticky;
   top: 0;

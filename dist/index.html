@@ -55,14 +55,15 @@
     <header class="navbar px-0 py-0" aria-label="Primary navigation">
       <a class="brand" href="#" aria-label="Trash2Earn home">Trash<span>2</span>Earn</a>
       <div class="nav-links" role="navigation">
-        <a class="active" href="#today">Today</a>
-        <a href="#history">History</a>
-        <a href="#settings">Settings</a>
+        <a class="active" href="#today" data-page-link="today">Today</a>
+        <a href="#history" data-page-link="history">History</a>
+        <a href="#settings" data-page-link="settings">Settings</a>
       </div>
       <button class="btn btn-ghost profile-button" type="button" id="signOutButton">Sign out</button>
     </header>
 
-    <main id="today">
+    <main>
+      <div class="page-panel" id="todayPage" data-page="today">
       <section class="hero-grid" aria-labelledby="page-title">
         <div class="hero-copy">
           <p class="date-line" id="todayDate"></p>
@@ -70,9 +71,14 @@
           <p class="hero-description">Put your bin out, prove it before the deadline, and keep your commitment.</p>
           <div class="hero-actions">
             <button class="btn btn-primary" type="button" id="photoButton">Open camera</button>
-            <a class="btn btn-ghost text-button" id="editPlanButton" href="#settings">Edit weekly plan</a>
+            <a class="btn btn-ghost text-button" id="editPlanButton" href="#settings" data-page-link="settings">Edit weekly plan</a>
           </div>
           <p class="weekly-note" id="weeklyNote">One photo can be submitted each collection week.</p>
+          <div class="code-card">
+            <span>This week’s photo code</span>
+            <strong id="verificationCode">0000</strong>
+            <p>Write this code on paper and place it beside the food-waste bin before taking the photo.</p>
+          </div>
         </div>
 
         <article class="commitment-card" aria-label="Current weekly commitment">
@@ -121,8 +127,9 @@
           </article>
         </div>
       </section>
+      </div>
 
-      <section id="history" class="history-section" aria-labelledby="history-title">
+      <section id="history" class="history-section page-panel hidden" data-page="history" aria-labelledby="history-title">
         <div class="section-heading">
           <div><h2 id="history-title">Recent collections</h2><p>Your last four commitments at a glance.</p></div>
           <span class="success-rate">100% returned</span>
@@ -132,7 +139,7 @@
         </div>
       </section>
 
-      <section id="settings" class="settings-section" aria-labelledby="settings-title">
+      <section id="settings" class="settings-section page-panel hidden" data-page="settings" aria-labelledby="settings-title">
         <div class="section-heading">
           <div><h2 id="settings-title">Settings</h2><p>Manage your collection plan, reminders, account, and commitment.</p></div>
         </div>
@@ -227,7 +234,9 @@
           <button class="btn btn-primary" type="button" id="retryCamera">Try camera again</button>
         </div>
       </div>
-      <p class="camera-guidance">Make sure the whole bin is visible outside and ready for collection.</p>
+      <div class="camera-code-panel"><span>Code to show in the photo</span><strong id="cameraCode">0000</strong></div>
+      <p class="camera-guidance">Make sure the whole food-waste bin and the handwritten code are visible in the same photo.</p>
+      <label class="code-confirm"><input class="checkbox checkbox-primary" id="codeConfirmed" type="checkbox" /> <span>I can see the bin and four-digit code in the camera view.</span></label>
       <button class="btn btn-primary capture-button" type="button" id="capturePhoto" disabled>Take photo</button>
       <canvas id="cameraCanvas" hidden></canvas>
     </div>
