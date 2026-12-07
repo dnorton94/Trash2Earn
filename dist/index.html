@@ -34,6 +34,22 @@
     </div>
   </section>
 
+  <section class="onboarding-shell hidden" id="onboardingGate" aria-labelledby="onboardingTitle">
+    <div class="onboarding-copy">
+      <div class="auth-brand">Trash<span>2</span>Earn</div>
+      <h1 id="onboardingTitle">Set up your<br>first bin day.</h1>
+      <p>Choose the weekly plan that will keep you accountable. You can change these details later.</p>
+    </div>
+    <form class="onboarding-panel" id="onboardingForm">
+      <label class="form-control"><span class="label-text">Collection day</span><select class="select select-bordered" id="onboardingDay"><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option selected>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option></select></label>
+      <label class="form-control"><span class="label-text">Bin type</span><select class="select select-bordered" id="onboardingBin"><option>General waste</option><option>Recycling</option><option>Garden waste</option><option>Food waste</option></select></label>
+      <label class="form-control"><span class="label-text">Weekly commitment</span><div class="money-input"><span>£</span><input class="input input-bordered" id="onboardingAmount" type="number" min="1" max="50" step="1" value="8" required /></div></label>
+      <p class="auth-message hidden" id="onboardingMessage" aria-live="polite"></p>
+      <button class="btn btn-primary w-full" id="onboardingSubmit" type="submit">Complete setup</button>
+      <button class="btn btn-ghost w-full onboarding-signout" id="onboardingSignOut" type="button">Sign out</button>
+    </form>
+  </section>
+
   <div class="app-shell hidden" id="appShell">
     <header class="navbar px-0 py-0" aria-label="Primary navigation">
       <a class="brand" href="#" aria-label="Trash2Earn home">Trash<span>2</span>Earn</a>
@@ -109,12 +125,8 @@
           <div><h2 id="history-title">Recent collections</h2><p>Your last four commitments at a glance.</p></div>
           <span class="success-rate">100% returned</span>
         </div>
-        <div class="history-table">
+        <div class="history-table" id="historyRows">
           <div class="history-row history-head"><span>Week</span><span>Bin</span><span>Commitment</span><span>Outcome</span></div>
-          <div class="history-row"><span>30 Nov</span><span>General waste</span><span>£8.00</span><strong>Returned</strong></div>
-          <div class="history-row"><span>23 Nov</span><span>Recycling</span><span>£8.00</span><strong>Returned</strong></div>
-          <div class="history-row"><span>16 Nov</span><span>General waste</span><span>£6.00</span><strong>Returned</strong></div>
-          <div class="history-row"><span>09 Nov</span><span>Recycling</span><span>£6.00</span><strong>Returned</strong></div>
         </div>
       </section>
     </main>

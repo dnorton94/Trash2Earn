@@ -5,13 +5,7 @@ const supabaseClient = window.supabase.createClient(
 );
 let state = {};
 let currentUserId = null;
-
-function loadState(userId) {
-  currentUserId = userId;
-  state = JSON.parse(localStorage.getItem(`trash2earn-state-${userId}`) || '{}');
-  state.day ||= 'Thursday';
-  state.amount ||= 8;
-}
+let currentSession = null;
 
 function isoWeekKey(date = new Date()) {
   const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
@@ -35,10 +29,26 @@ function getSchedule() {
   return { collection, deadline };
 }
 
-function save() {
-  if (currentUserId) localStorage.setItem(`trash2earn-state-${currentUserId}`, JSON.stringify(state));
-}
 function formatDay(date) { return date.toLocaleDateString('en-GB', { weekday:'short', hour:'2-digit', minute:'2-digit', hour12:true }).replace(',', ','); }
+
+function renderHistory() {
+  const container = $('#historyRows');
+  container.querySelectorAll('.history-row:not(.history-head), .history-empty').forEach(row => row.remove());
+  if (!state.collections?.length) {
+    container.insertAdjacentHTML('beforeend', '<p class="history-empty">No completed collections yet. Your first verified bin will appear here.</p>');
+    $('.success-rate').textContent = 'No collections yet';
+    return;
+  }
+  state.collections.forEach(item => {
+    const date = new Date(`${item.collection_date}T12:00:00`).toLocaleDateString('en-GB', { day:'2-digit', month:'short' });
+    const row = document.createElement('div');
+    row.className = 'history-row';
+    row.innerHTML = `<span>${date}</span><span>${item.bin_type}</span><span>£${Number(item.commitment_amount).toFixed(2)}</span><strong>${item.outcome}</strong>`;
+    container.appendChild(row);
+  });
+  const returned = state.collections.filter(item => item.outcome === 'Returned').length;
+  $('.success-rate').textContent = `${Math.round(returned / state.collections.length * 100)}% returned`;
+}
 
 function render() {
   const submitted = state.submittedWeek === isoWeekKey();
@@ -52,6 +62,7 @@ function render() {
   $('#countdownText').textContent = submitted ? 'Commitment returned' : daysLeft === 0 ? 'Due today' : `Due in ${daysLeft} day${daysLeft === 1 ? '' : 's'}`;
   $('#daySelect').value = state.day;
   $('#amountInput').value = state.amount;
+  renderHistory();
   if (submitted) {
     $('#statusPill').textContent = 'Returned';
     $('#photoStatus').textContent = 'Verified';
@@ -63,14 +74,26 @@ function render() {
     $('#refundStep').classList.add('complete');
     $('#photoStepState').textContent = 'Complete'; $('#refundStepState').textContent = 'Complete';
     $('#progressCount').textContent = '3 of 3 complete';
+  } else {
+    $('#statusPill').textContent = 'Ready';
+    $('#photoStatus').textContent = 'Not submitted';
+    $('#weeklyNote').textContent = 'One photo can be submitted each collection week.';
+    $('#photoButton').textContent = 'Open camera';
+    $('#photoButton').classList.remove('btn-disabled');
+    $('#photoButton').removeAttribute('aria-disabled');
   }
 }
 
 $('#editPlanButton').addEventListener('click', () => $('#planDialog').showModal());
 $('.close-button').addEventListener('click', () => $('#planDialog').close());
-$('#planForm').addEventListener('submit', (event) => {
-  event.preventDefault(); state.day = $('#daySelect').value; state.amount = Math.max(1, Math.min(50, Number($('#amountInput').value) || 8));
-  save(); render(); $('#planDialog').close(); showToast('Weekly plan updated');
+$('#planForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const day = $('#daySelect').value;
+  const amount = Math.max(1, Math.min(50, Number($('#amountInput').value) || 8));
+  const { error } = await supabaseClient.from('user_profiles').update({ collection_day: day, commitment_amount: amount, updated_at: new Date().toISOString() }).eq('user_id', currentUserId);
+  if (error) return showToast(error.message);
+  state.day = day; state.amount = amount;
+  render(); $('#planDialog').close(); showToast('Weekly plan updated');
 });
 
 let cameraStream = null;
@@ -107,11 +130,29 @@ function verifyCapturedPhoto(photoUrl) {
   $('#photoPreview').src = photoUrl; $('#verifyDialog').showModal();
   setTimeout(() => { $('#verifyProgress').value = 42; }, 400);
   setTimeout(() => { $('#verifyProgress').value = 78; }, 1200);
-  setTimeout(() => {
+  setTimeout(async () => {
+    const { collection } = getSchedule();
+    const { data, error } = await supabaseClient.from('collections').insert({
+      user_id: currentUserId,
+      week_key: isoWeekKey(),
+      collection_date: collection.toISOString().slice(0,10),
+      bin_type: state.binType,
+      commitment_amount: state.amount,
+      outcome: 'Returned',
+      verified_at: new Date().toISOString()
+    }).select().single();
+    if (error) {
+      $('#verifyTitle').textContent = 'Could not save verification';
+      $('#verifyMessage').textContent = error.message;
+      $('#finishVerify').classList.remove('hidden');
+      return;
+    }
     $('#verifyProgress').value = 100; $('#verifyTitle').textContent = 'Bin verified';
     $('#verifyMessage').textContent = `Your £${state.amount}.00 commitment has been returned. You’re done for this week.`;
     $('.scan-line').style.animation = 'none'; $('#finishVerify').classList.remove('hidden');
-    state.submittedWeek = isoWeekKey(); save(); render();
+    state.submittedWeek = isoWeekKey();
+    state.collections = [data, ...(state.collections || [])].slice(0,4);
+    render();
   }, 2200);
 }
 
@@ -154,18 +195,48 @@ function setAuthMode(mode) {
   $('#authMessage').classList.add('hidden');
 }
 
-function showSession(session) {
-  if (session?.user) {
-    loadState(session.user.id);
-    $('#authGate').classList.add('hidden');
-    $('#appShell').classList.remove('hidden');
-    render();
-  } else {
+async function showSession(session) {
+  currentSession = session;
+  $('#authGate').classList.add('hidden');
+  $('#onboardingGate').classList.add('hidden');
+  $('#appShell').classList.add('hidden');
+  if (!session?.user) {
     stopCamera();
     currentUserId = null;
-    $('#appShell').classList.add('hidden');
     $('#authGate').classList.remove('hidden');
+    return;
   }
+
+  currentUserId = session.user.id;
+  const { data: profile, error } = await supabaseClient.from('user_profiles').select('*').eq('user_id', currentUserId).maybeSingle();
+  if (error) {
+    $('#authGate').classList.remove('hidden');
+    return showAuthMessage(`Could not load your profile: ${error.message}`, true);
+  }
+  if (!profile?.onboarding_complete) {
+    $('#onboardingGate').classList.remove('hidden');
+    if (profile) {
+      $('#onboardingDay').value = profile.collection_day;
+      $('#onboardingBin').value = profile.bin_type;
+      $('#onboardingAmount').value = profile.commitment_amount;
+    }
+    return;
+  }
+
+  const { data: collections, error: collectionsError } = await supabaseClient.from('collections').select('*').order('created_at', { ascending: false }).limit(4);
+  if (collectionsError) {
+    $('#appShell').classList.remove('hidden');
+    showToast(`Could not load collections: ${collectionsError.message}`);
+  }
+  state = {
+    day: profile.collection_day,
+    amount: Number(profile.commitment_amount),
+    binType: profile.bin_type,
+    collections: collections || [],
+    submittedWeek: collections?.some(item => item.week_key === isoWeekKey()) ? isoWeekKey() : null
+  };
+  $('#appShell').classList.remove('hidden');
+  render();
 }
 
 document.querySelectorAll('.auth-tab').forEach(tab => tab.addEventListener('click', () => setAuthMode(tab.dataset.mode)));
@@ -187,9 +258,36 @@ $('#authForm').addEventListener('submit', async (event) => {
   }
 });
 
+$('#onboardingForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const submit = $('#onboardingSubmit');
+  submit.disabled = true; submit.textContent = 'Saving setup…';
+  const profile = {
+    user_id: currentUserId,
+    onboarding_complete: true,
+    collection_day: $('#onboardingDay').value,
+    bin_type: $('#onboardingBin').value,
+    commitment_amount: Math.max(1, Math.min(50, Number($('#onboardingAmount').value) || 8)),
+    updated_at: new Date().toISOString()
+  };
+  const { error } = await supabaseClient.from('user_profiles').upsert(profile, { onConflict: 'user_id' });
+  submit.disabled = false; submit.textContent = 'Complete setup';
+  if (error) {
+    $('#onboardingMessage').textContent = error.message;
+    $('#onboardingMessage').classList.remove('hidden');
+    $('#onboardingMessage').classList.add('error');
+    return;
+  }
+  await showSession(currentSession);
+});
+
 $('#signOutButton').addEventListener('click', async () => {
   const { error } = await supabaseClient.auth.signOut();
   if (error) showToast(error.message);
+});
+
+$('#onboardingSignOut').addEventListener('click', async () => {
+  await supabaseClient.auth.signOut();
 });
 
 supabaseClient.auth.onAuthStateChange((_event, session) => showSession(session));

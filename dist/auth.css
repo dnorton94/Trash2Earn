@@ -38,6 +38,12 @@
 .auth-message { padding: 12px 14px; margin: 0 0 18px; background: #e5eadf; color: var(--ink); border-left: 3px solid var(--green); }
 .auth-message.error { background: #f4dfdc; border-left-color: #a83e32; }
 .auth-terms { font-size: 14px; text-align: center; margin: 18px 0 0; }
+.onboarding-shell { min-height: 100vh; display: grid; grid-template-columns: 1fr minmax(380px,520px); gap: clamp(50px,9vw,150px); align-items: center; padding: clamp(28px,6vw,88px); background: var(--ink); color: white; }
+.onboarding-copy h1 { font: 700 clamp(48px,6vw,82px)/.95 "Space Grotesk"; letter-spacing: -4px; margin: clamp(70px,12vh,150px) 0 26px; }
+.onboarding-copy p { max-width: 540px; color: #b8c2bb; font-size: 19px; line-height: 1.55; }
+.onboarding-panel { background: var(--paper); color: var(--ink); padding: clamp(30px,5vw,54px); border-radius: 6px; box-shadow: 16px 16px 0 var(--lime); }
+.onboarding-signout { margin-top: 10px; }
+.history-empty { padding: 26px 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
 .navbar {
   position: sticky;
   top: 0;
@@ -63,5 +69,8 @@
 @media (max-width: 850px) {
   .auth-shell { grid-template-columns: 1fr; align-content: start; gap: 42px; padding: 28px 20px 60px; }
   .auth-panel { width: min(100%, 560px); justify-self: center; }
+  .onboarding-shell { grid-template-columns: 1fr; align-content: start; gap: 34px; padding: 28px 20px 60px; }
+  .onboarding-copy h1 { margin-top: 52px; }
+  .onboarding-panel { width: min(100%, 560px); justify-self: center; }
   .profile-button { grid-column: 2; grid-row: 1; justify-self: end; }
 }
