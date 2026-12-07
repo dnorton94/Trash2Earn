@@ -38,9 +38,30 @@
 .auth-message { padding: 12px 14px; margin: 0 0 18px; background: #e5eadf; color: var(--ink); border-left: 3px solid var(--green); }
 .auth-message.error { background: #f4dfdc; border-left-color: #a83e32; }
 .auth-terms { font-size: 14px; text-align: center; margin: 18px 0 0; }
-.profile-button { width: auto; border-radius: 3px; padding: 0 16px; }
+.navbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--paper);
+}
+
+.profile-button {
+  grid-column: 3;
+  grid-row: 1;
+  width: auto;
+  border-radius: 3px;
+  padding: 0 16px;
+  background: var(--ink);
+  color: white;
+}
+
+.profile-button:hover {
+  background: var(--green);
+  color: white;
+}
 
 @media (max-width: 850px) {
   .auth-shell { grid-template-columns: 1fr; align-content: start; gap: 42px; padding: 28px 20px 60px; }
   .auth-panel { width: min(100%, 560px); justify-self: center; }
+  .profile-button { grid-column: 2; grid-row: 1; justify-self: end; }
 }
