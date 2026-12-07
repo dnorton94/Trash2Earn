@@ -25,8 +25,7 @@ function getSchedule() {
   collection.setHours(hours, minutes, 0, 0);
   if (days === 0 && now >= collection) collection.setDate(collection.getDate() + 7);
   const deadline = new Date(collection);
-  deadline.setDate(collection.getDate() - 1);
-  deadline.setHours(22,0,0,0);
+  deadline.setHours(6,0,0,0);
   return { collection, deadline };
 }
 
