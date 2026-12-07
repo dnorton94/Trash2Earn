@@ -44,6 +44,7 @@
 .onboarding-panel { background: var(--paper); color: var(--ink); padding: clamp(30px,5vw,54px); border-radius: 6px; box-shadow: 16px 16px 0 var(--lime); }
 .onboarding-signout { margin-top: 10px; }
 .history-empty { padding: 26px 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
+#historyRows .history-row { grid-template-columns: 1.2fr 1fr 1fr; }
 .navbar {
   position: sticky;
   top: 0;

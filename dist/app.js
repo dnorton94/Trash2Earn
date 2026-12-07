@@ -21,8 +21,9 @@ function getSchedule() {
   let days = (target - now.getDay() + 7) % 7;
   const collection = new Date(now);
   collection.setDate(now.getDate() + days);
-  collection.setHours(7,0,0,0);
-  if (days === 0 && now.getHours() >= 7) collection.setDate(collection.getDate() + 7);
+  const [hours, minutes] = (state.collectionTime || '07:00').split(':').map(Number);
+  collection.setHours(hours, minutes, 0, 0);
+  if (days === 0 && now >= collection) collection.setDate(collection.getDate() + 7);
   const deadline = new Date(collection);
   deadline.setDate(collection.getDate() - 1);
   deadline.setHours(22,0,0,0);
@@ -43,7 +44,7 @@ function renderHistory() {
     const date = new Date(`${item.collection_date}T12:00:00`).toLocaleDateString('en-GB', { day:'2-digit', month:'short' });
     const row = document.createElement('div');
     row.className = 'history-row';
-    row.innerHTML = `<span>${date}</span><span>${item.bin_type}</span><span>£${Number(item.commitment_amount).toFixed(2)}</span><strong>${item.outcome}</strong>`;
+    row.innerHTML = `<span>${date}</span><span>£${Number(item.commitment_amount).toFixed(2)}</span><strong>${item.outcome}</strong>`;
     container.appendChild(row);
   });
   const returned = state.collections.filter(item => item.outcome === 'Returned').length;
@@ -58,10 +59,13 @@ function render() {
   $('#depositAmount').textContent = state.amount;
   $('#stepAmount').textContent = state.amount;
   $('#collectionDay').textContent = state.day;
+  $('#collectionTime').textContent = new Date(`2000-01-01T${state.collectionTime}`).toLocaleTimeString('en-GB', { hour:'numeric', minute:'2-digit', hour12:true });
   $('#deadlineText').textContent = formatDay(deadline);
   $('#countdownText').textContent = submitted ? 'Commitment returned' : daysLeft === 0 ? 'Due today' : `Due in ${daysLeft} day${daysLeft === 1 ? '' : 's'}`;
   $('#daySelect').value = state.day;
   $('#amountInput').value = state.amount;
+  $('#postcodeInput').value = state.postcode;
+  $('#timeInput').value = state.collectionTime;
   renderHistory();
   if (submitted) {
     $('#statusPill').textContent = 'Returned';
@@ -90,9 +94,11 @@ $('#planForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   const day = $('#daySelect').value;
   const amount = Math.max(1, Math.min(50, Number($('#amountInput').value) || 8));
-  const { error } = await supabaseClient.from('user_profiles').update({ collection_day: day, commitment_amount: amount, updated_at: new Date().toISOString() }).eq('user_id', currentUserId);
+  const postcode = $('#postcodeInput').value.trim().toUpperCase();
+  const collectionTime = $('#timeInput').value;
+  const { error } = await supabaseClient.from('user_profiles').update({ collection_day: day, commitment_amount: amount, postcode, collection_time: collectionTime, updated_at: new Date().toISOString() }).eq('user_id', currentUserId);
   if (error) return showToast(error.message);
-  state.day = day; state.amount = amount;
+  state.day = day; state.amount = amount; state.postcode = postcode; state.collectionTime = collectionTime;
   render(); $('#planDialog').close(); showToast('Weekly plan updated');
 });
 
@@ -136,7 +142,6 @@ function verifyCapturedPhoto(photoUrl) {
       user_id: currentUserId,
       week_key: isoWeekKey(),
       collection_date: collection.toISOString().slice(0,10),
-      bin_type: state.binType,
       commitment_amount: state.amount,
       outcome: 'Returned',
       verified_at: new Date().toISOString()
@@ -217,7 +222,8 @@ async function showSession(session) {
     $('#onboardingGate').classList.remove('hidden');
     if (profile) {
       $('#onboardingDay').value = profile.collection_day;
-      $('#onboardingBin').value = profile.bin_type;
+      $('#onboardingPostcode').value = profile.postcode;
+      $('#onboardingTime').value = profile.collection_time.slice(0,5);
       $('#onboardingAmount').value = profile.commitment_amount;
     }
     return;
@@ -231,7 +237,8 @@ async function showSession(session) {
   state = {
     day: profile.collection_day,
     amount: Number(profile.commitment_amount),
-    binType: profile.bin_type,
+    postcode: profile.postcode,
+    collectionTime: profile.collection_time.slice(0,5),
     collections: collections || [],
     submittedWeek: collections?.some(item => item.week_key === isoWeekKey()) ? isoWeekKey() : null
   };
@@ -266,7 +273,8 @@ $('#onboardingForm').addEventListener('submit', async (event) => {
     user_id: currentUserId,
     onboarding_complete: true,
     collection_day: $('#onboardingDay').value,
-    bin_type: $('#onboardingBin').value,
+    postcode: $('#onboardingPostcode').value.trim().toUpperCase(),
+    collection_time: $('#onboardingTime').value,
     commitment_amount: Math.max(1, Math.min(50, Number($('#onboardingAmount').value) || 8)),
     updated_at: new Date().toISOString()
   };
