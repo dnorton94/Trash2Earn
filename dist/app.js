@@ -53,6 +53,7 @@ function renderHistory() {
 
 function render() {
   const submitted = state.submittedWeek === isoWeekKey();
+  const activeCommitment = state.commitmentActive !== false;
   const { deadline } = getSchedule();
   const daysLeft = Math.max(0, Math.ceil((deadline - new Date()) / 86400000));
   $('#todayDate').textContent = new Date().toLocaleDateString('en-GB', {weekday:'long', day:'numeric', month:'long'});
@@ -66,7 +67,31 @@ function render() {
   $('#amountInput').value = state.amount;
   $('#postcodeInput').value = state.postcode;
   $('#timeInput').value = state.collectionTime;
+  $('#reminderEnabled').checked = state.reminderEnabled;
+  $('#reminderLead').value = String(state.reminderLeadHours);
+  $('#accountEmail').value = currentSession?.user?.email || '';
+  $('#commitmentSettingText').textContent = activeCommitment
+    ? `Your £${state.amount.toFixed(2)} weekly commitment is active.`
+    : 'Your weekly commitment is currently withdrawn.';
+  $('#withdrawCommitmentButton').textContent = activeCommitment ? 'Withdraw commitment' : 'Start commitment again';
+  $('#withdrawCommitmentButton').classList.toggle('btn-error', activeCommitment);
+  $('#withdrawCommitmentButton').classList.toggle('btn-primary', !activeCommitment);
   renderHistory();
+  if (!activeCommitment) {
+    $('#statusPill').textContent = 'Withdrawn';
+    $('#photoStatus').textContent = 'Unavailable';
+    $('#countdownText').textContent = 'No active commitment';
+    $('#weeklyNote').textContent = 'Start your commitment again in Settings to submit a photo.';
+    $('#photoButton').textContent = 'Commitment withdrawn';
+    $('#photoButton').classList.add('btn-disabled');
+    $('#photoButton').setAttribute('aria-disabled','true');
+    $('#commitmentStep').classList.remove('complete');
+    $('#commitmentStepState').textContent = 'Withdrawn';
+    $('#progressCount').textContent = 'No active commitment';
+    return;
+  }
+  $('#commitmentStep').classList.add('complete');
+  $('#commitmentStepState').textContent = 'Complete';
   if (submitted) {
     $('#statusPill').textContent = 'Returned';
     $('#photoStatus').textContent = 'Verified';
@@ -88,24 +113,80 @@ function render() {
   }
 }
 
-$('#editPlanButton').addEventListener('click', () => $('#planDialog').showModal());
-$('.close-button').addEventListener('click', () => $('#planDialog').close());
 $('#planForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   const day = $('#daySelect').value;
   const amount = Math.max(1, Math.min(50, Number($('#amountInput').value) || 8));
   const postcode = $('#postcodeInput').value.trim().toUpperCase();
   const collectionTime = $('#timeInput').value;
-  const { error } = await supabaseClient.from('user_profiles').update({ collection_day: day, commitment_amount: amount, postcode, collection_time: collectionTime, updated_at: new Date().toISOString() }).eq('user_id', currentUserId);
+  const { error } = await supabaseClient.from('user_profiles').update({ collection_day: day, commitment_amount: amount, postcode, collection_time: collectionTime, commitment_active: true, updated_at: new Date().toISOString() }).eq('user_id', currentUserId);
   if (error) return showToast(error.message);
-  state.day = day; state.amount = amount; state.postcode = postcode; state.collectionTime = collectionTime;
-  render(); $('#planDialog').close(); showToast('Weekly plan updated');
+  state.day = day; state.amount = amount; state.postcode = postcode; state.collectionTime = collectionTime; state.commitmentActive = true;
+  render(); showToast('Collection plan updated');
+});
+
+$('#reminderForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const reminderEnabled = $('#reminderEnabled').checked;
+  const reminderLeadHours = Number($('#reminderLead').value);
+  const { error } = await supabaseClient.from('user_profiles').update({ reminder_enabled: reminderEnabled, reminder_lead_hours: reminderLeadHours, updated_at: new Date().toISOString() }).eq('user_id', currentUserId);
+  if (error) return showToast(error.message);
+  state.reminderEnabled = reminderEnabled;
+  state.reminderLeadHours = reminderLeadHours;
+  showToast('Reminder settings saved');
+});
+
+$('#emailForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const email = $('#accountEmail').value.trim();
+  const { error } = await supabaseClient.auth.updateUser({ email }, { emailRedirectTo: window.location.origin });
+  showToast(error ? error.message : 'Check your new email address to confirm the change');
+});
+
+$('#resetPasswordButton').addEventListener('click', async () => {
+  const email = currentSession?.user?.email;
+  if (!email) return showToast('No account email is available');
+  const { error } = await supabaseClient.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
+  showToast(error ? error.message : 'Password reset email sent');
+});
+
+$('#withdrawCommitmentButton').addEventListener('click', async () => {
+  if (state.commitmentActive === false) {
+    const { error } = await supabaseClient.from('user_profiles').update({ commitment_active: true, updated_at: new Date().toISOString() }).eq('user_id', currentUserId);
+    if (error) return showToast(error.message);
+    state.commitmentActive = true;
+    render();
+    return showToast('Weekly commitment started');
+  }
+  $('#withdrawDialog').showModal();
+});
+
+$('#cancelWithdrawal').addEventListener('click', () => $('#withdrawDialog').close());
+$('#confirmWithdrawal').addEventListener('click', async () => {
+  const button = $('#confirmWithdrawal');
+  button.disabled = true;
+  const { error } = await supabaseClient.from('user_profiles').update({ commitment_active: false, updated_at: new Date().toISOString() }).eq('user_id', currentUserId);
+  button.disabled = false;
+  if (error) return showToast(error.message);
+  state.commitmentActive = false;
+  $('#withdrawDialog').close();
+  render();
+  showToast('Commitment withdrawn');
+});
+
+$('#passwordForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const { error } = await supabaseClient.auth.updateUser({ password: $('#newPassword').value });
+  if (error) return showToast(error.message);
+  $('#passwordDialog').close();
+  $('#newPassword').value = '';
+  showToast('Password updated');
 });
 
 let cameraStream = null;
 
 async function openCamera() {
-  if (state.submittedWeek === isoWeekKey()) return;
+  if (state.commitmentActive === false || state.submittedWeek === isoWeekKey()) return;
   $('#cameraDialog').showModal();
   $('#cameraMessage').classList.add('hidden');
   $('#capturePhoto').disabled = true;
@@ -239,6 +320,9 @@ async function showSession(session) {
     amount: Number(profile.commitment_amount),
     postcode: profile.postcode,
     collectionTime: profile.collection_time.slice(0,5),
+    reminderEnabled: profile.reminder_enabled,
+    reminderLeadHours: Number(profile.reminder_lead_hours),
+    commitmentActive: profile.commitment_active,
     collections: collections || [],
     submittedWeek: collections?.some(item => item.week_key === isoWeekKey()) ? isoWeekKey() : null
   };
@@ -276,6 +360,9 @@ $('#onboardingForm').addEventListener('submit', async (event) => {
     postcode: $('#onboardingPostcode').value.trim().toUpperCase(),
     collection_time: $('#onboardingTime').value,
     commitment_amount: Math.max(1, Math.min(50, Number($('#onboardingAmount').value) || 8)),
+    reminder_enabled: true,
+    reminder_lead_hours: 24,
+    commitment_active: true,
     updated_at: new Date().toISOString()
   };
   const { error } = await supabaseClient.from('user_profiles').upsert(profile, { onConflict: 'user_id' });
@@ -298,5 +385,8 @@ $('#onboardingSignOut').addEventListener('click', async () => {
   await supabaseClient.auth.signOut();
 });
 
-supabaseClient.auth.onAuthStateChange((_event, session) => showSession(session));
+supabaseClient.auth.onAuthStateChange((event, session) => {
+  showSession(session);
+  if (event === 'PASSWORD_RECOVERY') setTimeout(() => $('#passwordDialog').showModal(), 0);
+});
 supabaseClient.auth.getSession().then(({ data }) => showSession(data.session));

@@ -70,7 +70,7 @@
           <p class="hero-description">Put your bin out, prove it before the deadline, and keep your commitment.</p>
           <div class="hero-actions">
             <button class="btn btn-primary" type="button" id="photoButton">Open camera</button>
-            <button class="btn btn-ghost text-button" type="button" id="editPlanButton">Edit weekly plan</button>
+            <a class="btn btn-ghost text-button" id="editPlanButton" href="#settings">Edit weekly plan</a>
           </div>
           <p class="weekly-note" id="weeklyNote">One photo can be submitted each collection week.</p>
         </div>
@@ -104,10 +104,10 @@
           <span id="progressCount">1 of 3 complete</span>
         </div>
         <div class="steps-grid">
-          <article class="step-card complete">
+          <article class="step-card complete" id="commitmentStep">
             <span class="step-number">01</span>
             <div><h3>Commitment made</h3><p>Your £<span id="stepAmount">8</span> deposit is reserved.</p></div>
-            <span class="step-state">Complete</span>
+            <span class="step-state" id="commitmentStepState">Complete</span>
           </article>
           <article class="step-card current" id="photoStep">
             <span class="step-number">02</span>
@@ -131,24 +131,76 @@
           <div class="history-row history-head"><span>Week</span><span>Commitment</span><span>Outcome</span></div>
         </div>
       </section>
+
+      <section id="settings" class="settings-section" aria-labelledby="settings-title">
+        <div class="section-heading">
+          <div><h2 id="settings-title">Settings</h2><p>Manage your collection plan, reminders, account, and commitment.</p></div>
+        </div>
+        <div class="settings-grid">
+          <article class="settings-card">
+            <h3>Collection plan</h3>
+            <p>Keep your collection details accurate so your deadline is calculated correctly.</p>
+            <form id="planForm">
+              <label class="form-control"><span class="label-text">Collection day</span><select class="select select-bordered" id="daySelect"><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option selected>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option></select></label>
+              <label class="form-control"><span class="label-text">Collection time</span><input class="input input-bordered" id="timeInput" type="time" required /></label>
+              <label class="form-control"><span class="label-text">Postcode</span><input class="input input-bordered" id="postcodeInput" type="text" autocomplete="postal-code" maxlength="8" required /></label>
+              <label class="form-control"><span class="label-text">Weekly commitment</span><div class="money-input"><span>£</span><input class="input input-bordered" id="amountInput" type="number" min="1" max="50" step="1" value="8" /></div></label>
+              <p class="form-hint">Your deadline is 10:00 PM the evening before collection.</p>
+              <button class="btn btn-primary" type="submit">Save collection plan</button>
+            </form>
+          </article>
+
+          <article class="settings-card">
+            <h3>Reminders</h3>
+            <p>Choose whether Trash2Earn should remind you before your collection deadline.</p>
+            <form id="reminderForm">
+              <label class="setting-toggle"><span><strong>Email reminders</strong><small>Send a reminder to your account email.</small></span><input class="toggle toggle-primary" id="reminderEnabled" type="checkbox" /></label>
+              <label class="form-control"><span class="label-text">Remind me before collection</span><select class="select select-bordered" id="reminderLead"><option value="6">6 hours before</option><option value="12">12 hours before</option><option value="24">1 day before</option><option value="48">2 days before</option></select></label>
+              <button class="btn btn-primary" type="submit">Save reminder settings</button>
+            </form>
+          </article>
+
+          <article class="settings-card">
+            <h3>Account</h3>
+            <p>Update your sign-in email or request a secure password reset link.</p>
+            <form id="emailForm">
+              <label class="form-control"><span class="label-text">Email address</span><input class="input input-bordered" id="accountEmail" type="email" autocomplete="email" required /></label>
+              <button class="btn btn-primary" type="submit">Change email</button>
+            </form>
+            <div class="settings-divider"></div>
+            <button class="btn btn-outline" id="resetPasswordButton" type="button">Send password reset email</button>
+          </article>
+
+          <article class="settings-card danger-card">
+            <h3>Commitment</h3>
+            <p id="commitmentSettingText">Your weekly commitment is active.</p>
+            <button class="btn btn-error" id="withdrawCommitmentButton" type="button">Withdraw commitment</button>
+            <p class="form-hint">Withdrawing ends the current commitment and disables photo submission until you start it again.</p>
+          </article>
+        </div>
+      </section>
     </main>
 
     <footer><span>Trash2Earn</span><p>Small stakes. Better habits.</p></footer>
   </div>
 
-  <dialog id="planDialog" class="modal">
-    <div class="modal-box plan-modal">
-      <div class="modal-heading"><h2>Edit weekly plan</h2><button class="btn btn-ghost close-button" type="button" aria-label="Close">Close</button></div>
-      <form id="planForm">
-        <label class="form-control"><span class="label-text">Collection day</span><select class="select select-bordered" id="daySelect"><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option selected>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option></select></label>
-        <label class="form-control"><span class="label-text">Postcode</span><input class="input input-bordered" id="postcodeInput" type="text" autocomplete="postal-code" maxlength="8" required /></label>
-        <label class="form-control"><span class="label-text">Collection time</span><input class="input input-bordered" id="timeInput" type="time" required /></label>
-        <label class="form-control"><span class="label-text">Weekly commitment</span><div class="money-input"><span>£</span><input class="input input-bordered" id="amountInput" type="number" min="1" max="50" step="1" value="8" /></div></label>
-        <p class="form-hint">Your deadline is 10:00 PM the evening before collection.</p>
-        <button class="btn btn-primary w-full" type="submit">Save weekly plan</button>
+  <dialog id="withdrawDialog" class="modal">
+    <div class="modal-box confirm-modal">
+      <h2>Withdraw this commitment?</h2>
+      <p>This ends your current weekly commitment. You can start it again from Settings at any time.</p>
+      <div class="confirm-actions"><button class="btn btn-ghost" id="cancelWithdrawal" type="button">Keep commitment</button><button class="btn btn-error" id="confirmWithdrawal" type="button">Withdraw commitment</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="passwordDialog" class="modal">
+    <div class="modal-box confirm-modal">
+      <h2>Choose a new password</h2>
+      <p>Enter a new password for your Trash2Earn account.</p>
+      <form id="passwordForm">
+        <label class="form-control"><span class="label-text">New password</span><input class="input input-bordered" id="newPassword" type="password" autocomplete="new-password" minlength="8" required /></label>
+        <button class="btn btn-primary w-full" type="submit">Update password</button>
       </form>
     </div>
-    <form method="dialog" class="modal-backdrop"><button>close</button></form>
   </dialog>
 
   <dialog id="verifyDialog" class="modal">
