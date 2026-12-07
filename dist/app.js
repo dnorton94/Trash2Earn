@@ -53,7 +53,8 @@ function renderHistory() {
 
 function render() {
   const submitted = state.submittedWeek === isoWeekKey();
-  const activeCommitment = state.commitmentActive !== false;
+  const activeCommitment = state.commitmentActive !== false && state.fundingBalance > 0;
+  const hasBenefits = state.fundingBalance >= 1;
   const { deadline } = getSchedule();
   const daysLeft = Math.max(0, Math.ceil((deadline - new Date()) / 86400000));
   $('#todayDate').textContent = new Date().toLocaleDateString('en-GB', {weekday:'long', day:'numeric', month:'long'});
@@ -69,15 +70,18 @@ function render() {
   $('#timeInput').value = state.collectionTime;
   $('#verificationCode').textContent = state.verificationCode;
   $('#cameraCode').textContent = state.verificationCode;
+  $('#fundingBalance').textContent = state.fundingBalance.toFixed(2);
+  $('#benefitsBalance').textContent = state.fundingBalance.toFixed(2);
+  $('#charityTotal').textContent = state.charityTotal.toFixed(2);
+  $('#benefitsAccessText').textContent = hasBenefits ? 'Benefits access active' : 'Benefits access locked';
+  $('#benefitsLocked').classList.toggle('hidden', hasBenefits);
+  $('#benefitsGrid').classList.toggle('hidden', !hasBenefits);
   $('#reminderEnabled').checked = state.reminderEnabled;
   $('#reminderLead').value = String(state.reminderLeadHours);
   $('#accountEmail').value = currentSession?.user?.email || '';
-  $('#commitmentSettingText').textContent = activeCommitment
-    ? `Your £${state.amount.toFixed(2)} weekly commitment is active.`
-    : 'Your weekly commitment is currently withdrawn.';
-  $('#withdrawCommitmentButton').textContent = activeCommitment ? 'Withdraw commitment' : 'Start commitment again';
-  $('#withdrawCommitmentButton').classList.toggle('btn-error', activeCommitment);
-  $('#withdrawCommitmentButton').classList.toggle('btn-primary', !activeCommitment);
+  $('#commitmentSettingText').textContent = `Your funded balance is £${state.fundingBalance.toFixed(2)}. Benefits require at least £1.`;
+  $('#withdrawCommitmentButton').textContent = 'Withdraw all funding';
+  $('#withdrawCommitmentButton').disabled = state.fundingBalance <= 0;
   renderHistory();
   if (!activeCommitment) {
     $('#statusPill').textContent = 'Withdrawn';
@@ -121,9 +125,9 @@ $('#planForm').addEventListener('submit', async (event) => {
   const amount = Math.max(1, Math.min(50, Number($('#amountInput').value) || 8));
   const postcode = $('#postcodeInput').value.trim().toUpperCase();
   const collectionTime = $('#timeInput').value;
-  const { error } = await supabaseClient.from('user_profiles').update({ collection_day: day, commitment_amount: amount, postcode, collection_time: collectionTime, commitment_active: true, updated_at: new Date().toISOString() }).eq('user_id', currentUserId);
+  const { error } = await supabaseClient.from('user_profiles').update({ collection_day: day, commitment_amount: amount, postcode, collection_time: collectionTime, updated_at: new Date().toISOString() }).eq('user_id', currentUserId);
   if (error) return showToast(error.message);
-  state.day = day; state.amount = amount; state.postcode = postcode; state.collectionTime = collectionTime; state.commitmentActive = true;
+  state.day = day; state.amount = amount; state.postcode = postcode; state.collectionTime = collectionTime;
   render(); showToast('Collection plan updated');
 });
 
@@ -152,14 +156,19 @@ $('#resetPasswordButton').addEventListener('click', async () => {
   showToast(error ? error.message : 'Password reset email sent');
 });
 
+$('#fundingForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const amount = Math.max(1, Math.min(100, Number($('#fundingAmount').value) || 1));
+  const fundingBalance = state.fundingBalance + amount;
+  const { error } = await supabaseClient.from('user_profiles').update({ funding_balance: fundingBalance, commitment_active: true, updated_at: new Date().toISOString() }).eq('user_id', currentUserId);
+  if (error) return showToast(error.message);
+  state.fundingBalance = fundingBalance;
+  state.commitmentActive = true;
+  render();
+  showToast(`£${amount.toFixed(2)} added to your funded balance`);
+});
+
 $('#withdrawCommitmentButton').addEventListener('click', async () => {
-  if (state.commitmentActive === false) {
-    const { error } = await supabaseClient.from('user_profiles').update({ commitment_active: true, updated_at: new Date().toISOString() }).eq('user_id', currentUserId);
-    if (error) return showToast(error.message);
-    state.commitmentActive = true;
-    render();
-    return showToast('Weekly commitment started');
-  }
   $('#withdrawDialog').showModal();
 });
 
@@ -167,13 +176,14 @@ $('#cancelWithdrawal').addEventListener('click', () => $('#withdrawDialog').clos
 $('#confirmWithdrawal').addEventListener('click', async () => {
   const button = $('#confirmWithdrawal');
   button.disabled = true;
-  const { error } = await supabaseClient.from('user_profiles').update({ commitment_active: false, updated_at: new Date().toISOString() }).eq('user_id', currentUserId);
+  const { error } = await supabaseClient.from('user_profiles').update({ funding_balance: 0, commitment_active: false, updated_at: new Date().toISOString() }).eq('user_id', currentUserId);
   button.disabled = false;
   if (error) return showToast(error.message);
+  state.fundingBalance = 0;
   state.commitmentActive = false;
   $('#withdrawDialog').close();
   render();
-  showToast('Commitment withdrawn');
+  showToast('All funding withdrawn and Benefits locked');
 });
 
 $('#passwordForm').addEventListener('submit', async (event) => {
@@ -283,7 +293,7 @@ $('#finishVerify').addEventListener('click', () => { $('#verifyDialog').close();
 function showToast(message) { $('#toastText').textContent = message; $('#toast').classList.add('show'); setTimeout(() => $('#toast').classList.remove('show'), 3000); }
 
 function showPage(page) {
-  const selected = ['today', 'history', 'settings'].includes(page) ? page : 'today';
+  const selected = ['today', 'history', 'benefits', 'settings'].includes(page) ? page : 'today';
   document.querySelectorAll('.page-panel').forEach(panel => panel.classList.toggle('hidden', panel.dataset.page !== selected));
   document.querySelectorAll('.nav-links a').forEach(link => link.classList.toggle('active', link.dataset.pageLink === selected));
   window.scrollTo({ top: 0, behavior: 'auto' });
@@ -342,6 +352,17 @@ async function showSession(session) {
   }
 
   const currentWeek = isoWeekKey();
+  const previousWeek = isoWeekKey(new Date(Date.now() - 7 * 86400000));
+  const { data: penaltyResult, error: penaltyError } = await supabaseClient.rpc('process_weekly_penalty', { previous_week: previousWeek, current_week: currentWeek });
+  if (penaltyError) {
+    $('#appShell').classList.remove('hidden');
+    return showToast(`Could not process the weekly balance: ${penaltyError.message}`);
+  }
+  if (penaltyResult?.[0]) {
+    profile.funding_balance = penaltyResult[0].balance;
+    profile.commitment_active = Number(penaltyResult[0].balance) > 0;
+    if (Number(penaltyResult[0].charged) > 0) showToast('£1 deducted for the missed week; 50p was allocated to local charities');
+  }
   let verificationCode = profile.verification_code;
   if (profile.verification_week !== currentWeek || !/^\d{4}$/.test(verificationCode || '')) {
     const randomValue = new Uint16Array(1);
@@ -354,11 +375,15 @@ async function showSession(session) {
     }
   }
 
-  const { data: collections, error: collectionsError } = await supabaseClient.from('collections').select('*').order('created_at', { ascending: false }).limit(4);
+  const [{ data: collections, error: collectionsError }, { data: fundTransactions, error: transactionsError }] = await Promise.all([
+    supabaseClient.from('collections').select('*').order('created_at', { ascending: false }).limit(4),
+    supabaseClient.from('fund_transactions').select('*').order('created_at', { ascending: false })
+  ]);
   if (collectionsError) {
     $('#appShell').classList.remove('hidden');
     showToast(`Could not load collections: ${collectionsError.message}`);
   }
+  if (transactionsError) showToast(`Could not load funding activity: ${transactionsError.message}`);
   state = {
     day: profile.collection_day,
     amount: Number(profile.commitment_amount),
@@ -367,6 +392,8 @@ async function showSession(session) {
     reminderEnabled: profile.reminder_enabled,
     reminderLeadHours: Number(profile.reminder_lead_hours),
     commitmentActive: profile.commitment_active,
+    fundingBalance: Number(profile.funding_balance),
+    charityTotal: (fundTransactions || []).reduce((sum, item) => sum + Number(item.charity_amount), 0),
     verificationCode,
     collections: collections || [],
     submittedWeek: collections?.some(item => item.week_key === isoWeekKey()) ? isoWeekKey() : null
@@ -409,6 +436,8 @@ $('#onboardingForm').addEventListener('submit', async (event) => {
     reminder_enabled: true,
     reminder_lead_hours: 24,
     commitment_active: true,
+    funding_balance: Math.max(1, Math.min(50, Number($('#onboardingAmount').value) || 8)),
+    penalty_tracking_week: isoWeekKey(),
     updated_at: new Date().toISOString()
   };
   const { error } = await supabaseClient.from('user_profiles').upsert(profile, { onConflict: 'user_id' });

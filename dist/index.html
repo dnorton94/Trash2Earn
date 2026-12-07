@@ -57,6 +57,7 @@
       <div class="nav-links" role="navigation">
         <a class="active" href="#today" data-page-link="today">Today</a>
         <a href="#history" data-page-link="history">History</a>
+        <a href="#benefits" data-page-link="benefits">Benefits</a>
         <a href="#settings" data-page-link="settings">Settings</a>
       </div>
       <button class="btn btn-ghost profile-button" type="button" id="signOutButton">Sign out</button>
@@ -94,6 +95,7 @@
           <dl class="details-list">
             <div><dt>Collection</dt><dd id="collectionDay">Thursday</dd></div>
             <div><dt>Collection time</dt><dd id="collectionTime">7:00 AM</dd></div>
+            <div><dt>Funded balance</dt><dd>£<span id="fundingBalance">0.00</span></dd></div>
             <div><dt>Deadline</dt><dd id="deadlineText">Wed, 10:00 PM</dd></div>
             <div><dt>Photo status</dt><dd id="photoStatus">Not submitted</dd></div>
           </dl>
@@ -139,6 +141,24 @@
         </div>
       </section>
 
+      <section id="benefits" class="benefits-section page-panel hidden" data-page="benefits" aria-labelledby="benefits-title">
+        <div class="benefits-hero">
+          <div><h2 id="benefits-title">Member benefits</h2><p>Keep at least £1 funded to unlock offers from participating local organisations.</p></div>
+          <div class="balance-panel"><span>Funded balance</span><strong>£<span id="benefitsBalance">0.00</span></strong><small id="benefitsAccessText">Checking access</small></div>
+        </div>
+        <div class="benefits-locked hidden" id="benefitsLocked">
+          <h3>Benefits are locked</h3>
+          <p>Your funded balance is below £1. Add funding to regain access to member benefits.</p>
+          <a class="btn btn-primary" href="#settings" data-page-link="settings">Go to funding settings</a>
+        </div>
+        <div class="benefits-grid" id="benefitsGrid">
+          <article class="benefit-card"><span>Local food</span><h3>Community café reward</h3><p>Receive a complimentary hot drink with a qualifying purchase at participating local cafés.</p><button class="btn btn-outline" type="button">View benefit</button></article>
+          <article class="benefit-card"><span>Low-waste living</span><h3>Refill shop saving</h3><p>Save 10% on selected household refills from participating independent retailers.</p><button class="btn btn-outline" type="button">View benefit</button></article>
+          <article class="benefit-card"><span>Repair and reuse</span><h3>Community repair session</h3><p>Get priority booking for selected repair and reuse workshops in your local area.</p><button class="btn btn-outline" type="button">View benefit</button></article>
+        </div>
+        <div class="charity-summary"><span>Allocated to local charities</span><strong>£<span id="charityTotal">0.00</span></strong><p>Half of every £1 missed-week penalty is allocated to charities in the local community.</p></div>
+      </section>
+
       <section id="settings" class="settings-section page-panel hidden" data-page="settings" aria-labelledby="settings-title">
         <div class="section-heading">
           <div><h2 id="settings-title">Settings</h2><p>Manage your collection plan, reminders, account, and commitment.</p></div>
@@ -179,10 +199,15 @@
           </article>
 
           <article class="settings-card danger-card">
-            <h3>Commitment</h3>
+            <h3>Funding</h3>
             <p id="commitmentSettingText">Your weekly commitment is active.</p>
-            <button class="btn btn-error" id="withdrawCommitmentButton" type="button">Withdraw commitment</button>
-            <p class="form-hint">Withdrawing ends the current commitment and disables photo submission until you start it again.</p>
+            <form id="fundingForm">
+              <label class="form-control"><span class="label-text">Add funding</span><div class="money-input"><span>£</span><input class="input input-bordered" id="fundingAmount" type="number" min="1" max="100" step="1" value="5" required /></div></label>
+              <button class="btn btn-primary" type="submit">Add funding</button>
+            </form>
+            <div class="settings-divider"></div>
+            <button class="btn btn-error" id="withdrawCommitmentButton" type="button">Withdraw all funding</button>
+            <p class="form-hint">Withdrawing everything ends the current commitment and immediately removes access to Benefits.</p>
           </article>
         </div>
       </section>
@@ -193,9 +218,9 @@
 
   <dialog id="withdrawDialog" class="modal">
     <div class="modal-box confirm-modal">
-      <h2>Withdraw this commitment?</h2>
-      <p>This ends your current weekly commitment. You can start it again from Settings at any time.</p>
-      <div class="confirm-actions"><button class="btn btn-ghost" id="cancelWithdrawal" type="button">Keep commitment</button><button class="btn btn-error" id="confirmWithdrawal" type="button">Withdraw commitment</button></div>
+      <h2>Withdraw all funding?</h2>
+      <p>This sets your funded balance to £0, ends the current commitment, and locks Benefits.</p>
+      <div class="confirm-actions"><button class="btn btn-ghost" id="cancelWithdrawal" type="button">Keep funding</button><button class="btn btn-error" id="confirmWithdrawal" type="button">Withdraw all funding</button></div>
     </div>
   </dialog>
 
