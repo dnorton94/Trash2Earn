@@ -11,9 +11,30 @@
   <link href="https://cdn.jsdelivr.net/npm/daisyui@5/daisyui.css" rel="stylesheet" type="text/css" />
   <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="camera.css" />
+  <link rel="stylesheet" href="auth.css" />
 </head>
 <body>
-  <div class="app-shell">
+  <section class="auth-shell" id="authGate" aria-labelledby="authTitle">
+    <div class="auth-brand">Trash<span>2</span>Earn</div>
+    <div class="auth-panel">
+      <h1 id="authTitle">Keep your promise<br>to bin day.</h1>
+      <p>Sign in to manage your weekly commitment and prove the job is done.</p>
+      <div class="auth-tabs" role="tablist" aria-label="Account access">
+        <button class="auth-tab active" type="button" data-mode="signin" role="tab" aria-selected="true">Sign in</button>
+        <button class="auth-tab" type="button" data-mode="signup" role="tab" aria-selected="false">Create account</button>
+      </div>
+      <form id="authForm">
+        <label class="form-control"><span class="label-text">Email address</span><input class="input input-bordered" id="authEmail" type="email" autocomplete="email" required /></label>
+        <label class="form-control"><span class="label-text">Password</span><input class="input input-bordered" id="authPassword" type="password" autocomplete="current-password" minlength="8" required /></label>
+        <p class="auth-message hidden" id="authMessage" aria-live="polite"></p>
+        <button class="btn btn-primary w-full" id="authSubmit" type="submit">Sign in</button>
+      </form>
+      <p class="auth-terms">Your account is securely managed by Supabase.</p>
+    </div>
+  </section>
+
+  <div class="app-shell hidden" id="appShell">
     <header class="navbar px-0 py-0" aria-label="Primary navigation">
       <a class="brand" href="#" aria-label="Trash2Earn home">Trash<span>2</span>Earn</a>
       <div class="nav-links" role="navigation">
@@ -21,7 +42,7 @@
         <a href="#history">History</a>
         <a href="#settings">Settings</a>
       </div>
-      <button class="btn btn-ghost profile-button" type="button" aria-label="Open profile">DN</button>
+      <button class="btn btn-ghost profile-button" type="button" id="signOutButton">Sign out</button>
     </header>
 
     <main id="today">
@@ -31,8 +52,7 @@
           <h1 id="page-title">Your bin day,<br><span>handled.</span></h1>
           <p class="hero-description">Put your bin out, prove it before the deadline, and keep your commitment.</p>
           <div class="hero-actions">
-            <label for="photoInput" class="btn btn-primary" id="photoButton">Take this week’s photo</label>
-            <input id="photoInput" type="file" accept="image/*" capture="environment" hidden />
+            <button class="btn btn-primary" type="button" id="photoButton">Open camera</button>
             <button class="btn btn-ghost text-button" type="button" id="editPlanButton">Edit weekly plan</button>
           </div>
           <p class="weekly-note" id="weeklyNote">One photo can be submitted each collection week.</p>
@@ -127,7 +147,26 @@
     </div>
   </dialog>
 
+  <dialog id="cameraDialog" class="modal">
+    <div class="modal-box camera-modal">
+      <div class="modal-heading camera-heading"><h2>Take your bin photo</h2><button class="btn btn-ghost close-button" type="button" id="closeCamera">Close</button></div>
+      <div class="camera-view">
+        <video id="cameraVideo" autoplay playsinline muted aria-label="Live camera viewfinder"></video>
+        <div class="camera-frame" aria-hidden="true"></div>
+        <div class="camera-message hidden" id="cameraMessage">
+          <strong>Camera unavailable</strong>
+          <p id="cameraError">Allow camera access in your browser to take this week’s photo.</p>
+          <button class="btn btn-primary" type="button" id="retryCamera">Try camera again</button>
+        </div>
+      </div>
+      <p class="camera-guidance">Make sure the whole bin is visible outside and ready for collection.</p>
+      <button class="btn btn-primary capture-button" type="button" id="capturePhoto" disabled>Take photo</button>
+      <canvas id="cameraCanvas" hidden></canvas>
+    </div>
+  </dialog>
+
   <div class="toast toast-end" id="toast" aria-live="polite"><div class="alert"><span id="toastText"></span></div></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
