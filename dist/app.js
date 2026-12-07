@@ -403,6 +403,10 @@ async function showSession(session) {
 }
 
 document.querySelectorAll('.auth-tab').forEach(tab => tab.addEventListener('click', () => setAuthMode(tab.dataset.mode)));
+document.querySelectorAll('[data-auth-jump]').forEach(link => link.addEventListener('click', () => {
+  setAuthMode(link.dataset.authJump);
+  setTimeout(() => $('#authEmail').focus(), 250);
+}));
 $('#authForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   const email = $('#authEmail').value.trim();
